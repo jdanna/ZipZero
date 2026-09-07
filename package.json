@@ -1,0 +1,44 @@
+{
+  "name": "zipzero",
+  "version": "1.0.0",
+  "description": "Drag-and-drop zero-compression zip utility",
+  "author": "Joey D'Anna",
+  "copyright": "Copyright © 2026 Joey D'Anna",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "mac-signed": "scripts/build-mac-signed.sh",
+    "mac-unsigned": "scripts/build-mac-unsigned.sh"
+  },
+  "build": {
+    "appId": "com.zipzero.app",
+    "productName": "ZipZero",
+    "icon": "img/icon.png",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**",
+      "package.json"
+    ],
+    "afterSign": "build/notarize.js",
+    "mac": {
+      "category": "public.app-category.utilities",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["x64", "arm64"]
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.13.3"
+  }
+}
