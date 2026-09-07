@@ -8,8 +8,8 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "dist:mac-signed": "scripts/build-mac-signed.sh",
-    "dist:mac": "scripts/build-mac-unsigned.sh"
+    "dist:mac-signed": "node scripts/dist-mac-signed.js",
+    "dist:mac": "node scripts/dist-mac-unsigned.js"
   },
   "build": {
     "appId": "com.zipzero.app",
@@ -27,6 +27,7 @@
       "category": "public.app-category.utilities",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
+      "notarize": false,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "target": [
