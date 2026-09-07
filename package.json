@@ -8,8 +8,8 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "mac-signed": "scripts/build-mac-signed.sh",
-    "mac-unsigned": "scripts/build-mac-unsigned.sh"
+    "dist:mac-signed": "scripts/build-mac-signed.sh",
+    "dist:mac": "scripts/build-mac-unsigned.sh"
   },
   "build": {
     "appId": "com.zipzero.app",

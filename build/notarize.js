@@ -5,6 +5,10 @@ const os = require('os')
 
 exports.default = async function (context) {
   if (context.electronPlatformName !== 'darwin') return
+  if (!process.env.APPLE_ID || !process.env.APPLE_APP_SPECIFIC_PASSWORD || !process.env.APPLE_TEAM_ID) {
+    console.log('[notarize] Skipping — no Apple credentials in environment (unsigned build).')
+    return
+  }
 
   const appName = context.packager.appInfo.productFilename
   const appPath = `${context.appOutDir}/${appName}.app`
