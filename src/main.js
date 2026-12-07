@@ -127,6 +127,7 @@ ipcMain.handle('inspect-paths', async (_event, paths) => {
 // ── IPC: create the zip (cancellable) ────────────────────────────────────────
 let activeZipProc = null;
 let zipWasCancelled = false;
+let killTimer = null;
 
 ipcMain.handle('create-zip', async (event, { items, filename, destination }) => {
   if (!items || items.length === 0) {
@@ -159,20 +160,39 @@ ipcMain.handle('create-zip', async (event, { items, filename, destination }) => 
     const proc = spawn('zip', ['-r', '-0', outputPath, ...relItems], { cwd: baseDir });
     activeZipProc = proc;
 
-    proc.stdout.on('data', (data) => {
-      event.sender.send('zip-output', data.toString());
-    });
-    proc.stderr.on('data', (data) => {
-      event.sender.send('zip-output', data.toString());
-    });
+    // zip prints a line per file; forwarding every chunk as its own IPC message
+    // floods the renderer (and queues the Cancel click behind the backlog), so
+    // coalesce output and flush at most every 100ms.
+    let outBuf = '';
+    let flushTimer = null;
+    const flush = () => {
+      flushTimer = null;
+      if (!outBuf || event.sender.isDestroyed()) { outBuf = ''; return; }
+      event.sender.send('zip-output', outBuf);
+      outBuf = '';
+    };
+    const onData = (data) => {
+      if (zipWasCancelled) return;
+      outBuf += data.toString();
+      if (!flushTimer) flushTimer = setTimeout(flush, 100);
+    };
+    proc.stdout.on('data', onData);
+    proc.stderr.on('data', onData);
+
+    const finish = () => {
+      activeZipProc = null;
+      clearTimeout(flushTimer);
+      clearTimeout(killTimer);
+      flush();
+    };
 
     proc.on('error', (err) => {
-      activeZipProc = null;
+      finish();
       resolve({ success: false, error: err.message });
     });
 
     proc.on('close', (code) => {
-      activeZipProc = null;
+      finish();
       if (zipWasCancelled) {
         fs.rmSync(outputPath, { force: true });
         resolve({ success: false, cancelled: true, error: 'Cancelled.' });
@@ -189,6 +209,11 @@ ipcMain.handle('create-zip', async (event, { items, filename, destination }) => 
 ipcMain.handle('cancel-zip', () => {
   if (activeZipProc) {
     zipWasCancelled = true;
-    activeZipProc.kill('SIGTERM');
+    const proc = activeZipProc;
+    proc.kill('SIGTERM');
+    // Escalate if zip doesn't exit promptly.
+    killTimer = setTimeout(() => {
+      if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
+    }, 2000);
   }
 });

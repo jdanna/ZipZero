@@ -5,6 +5,7 @@ function findFile(dir, predicate) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) {
+      if (entry.name === 'releases') continue
       const found = findFile(full, predicate)
       if (found) return found
     } else if (predicate(entry.name)) {
@@ -22,8 +23,9 @@ function collectMacRelease(rootDir, releaseSubdir) {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'))
   const releaseDir = path.join(distDir, 'releases', releaseSubdir)
 
-  const arm64Dmg = findFile(distDir, (f) => f.endsWith('-arm64.dmg'))
-  const x64Dmg = findFile(distDir, (f) => f.endsWith('.dmg') && !f.endsWith('-arm64.dmg'))
+  // Match on the current version: dist/ keeps DMGs from earlier builds.
+  const arm64Dmg = findFile(distDir, (f) => f.endsWith(`-${pkg.version}-arm64.dmg`))
+  const x64Dmg = findFile(distDir, (f) => f.endsWith(`-${pkg.version}.dmg`))
 
   const missing = [!arm64Dmg && 'arm64 DMG', !x64Dmg && 'x64 DMG'].filter(Boolean)
   if (missing.length) {

@@ -209,9 +209,27 @@ window.api.onZipOutput((data) => {
   appendConsole(data);
 });
 
+// Buffer writes and flush once per frame; keep only the tail so the textarea
+// doesn't grow unbounded on zips with many files.
+const CONSOLE_MAX_CHARS = 200_000;
+let consolePending = '';
+let consoleFlushQueued = false;
+
 function appendConsole(text) {
-  consoleOutput.value += text;
-  consoleOutput.scrollTop = consoleOutput.scrollHeight;
+  consolePending += text;
+  if (consoleFlushQueued) return;
+  consoleFlushQueued = true;
+  requestAnimationFrame(() => {
+    consoleFlushQueued = false;
+    let next = consoleOutput.value + consolePending;
+    consolePending = '';
+    if (next.length > CONSOLE_MAX_CHARS) {
+      next = next.slice(next.length - CONSOLE_MAX_CHARS);
+      next = next.slice(next.indexOf('\n') + 1);
+    }
+    consoleOutput.value = next;
+    consoleOutput.scrollTop = consoleOutput.scrollHeight;
+  });
 }
 
 // ── Create zip ─────────────────────────────────────────────────────────────────
@@ -248,13 +266,17 @@ createBtn.addEventListener('click', async () => {
   }
 
   processing = false;
+  cancelBtn.disabled = false;
+  cancelBtn.textContent = 'Cancel';
   btnText.textContent = 'Create Zip';
   btnSpinner.classList.add('hidden');
   render();
 });
 
 cancelBtn.addEventListener('click', () => {
-  if (!processing) return;
+  if (!processing || cancelBtn.disabled) return;
+  cancelBtn.disabled = true;
+  cancelBtn.textContent = 'Cancelling…';
   window.api.cancelZip();
 });
 
